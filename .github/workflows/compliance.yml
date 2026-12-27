@@ -29,6 +29,11 @@ jobs:
         with:
           terraform_version: "1.8.5"
 
+      - name: Set up OPA
+        uses: open-policy-agent/setup-opa@v2
+        with:
+          version: latest
+
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
@@ -42,3 +47,31 @@ jobs:
 
       - name: Terraform validation
         run: terraform -chdir=infra validate
+
+      - name: Terraform plan
+        env:
+          AWS_ACCESS_KEY_ID: dummy
+          AWS_SECRET_ACCESS_KEY: dummy
+          AWS_DEFAULT_REGION: us-east-1
+          AWS_REGION: us-east-1
+        run: terraform -chdir=infra plan -refresh=false -lock=false -out=tfplan
+
+      - name: Convert Terraform plan to JSON
+        run: terraform -chdir=infra show -json tfplan > tfplan.json
+
+      - name: Validate exception metadata
+        run: python3 scripts/check_exceptions.py
+
+      - name: Run compliance policy
+        run: python3 scripts/run_policy.py
+
+      - name: Collect compliance evidence
+        if: always()
+        run: python3 scripts/collect_evidence.py
+
+      - name: Upload compliance evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: compliance-evidence
+          path: evidence/
