@@ -52,8 +52,10 @@ jobs:
         env:
           AWS_ACCESS_KEY_ID: dummy
           AWS_SECRET_ACCESS_KEY: dummy
+          AWS_SESSION_TOKEN: dummy
           AWS_DEFAULT_REGION: us-east-1
           AWS_REGION: us-east-1
+          AWS_EC2_METADATA_DISABLED: "true"
         run: terraform -chdir=infra plan -refresh=false -lock=false -out=tfplan
 
       - name: Convert Terraform plan to JSON
