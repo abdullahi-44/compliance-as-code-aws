@@ -96,7 +96,11 @@ violations contains violation if {
 has_encryption_resource(bucket_address, resources) if {
   some encryption in resources
   encryption.type == "aws_s3_bucket_server_side_encryption_configuration"
-  startswith(encryption.address, bucket_address)
+
+  bucket_parts := split(bucket_address, ".")
+  encryption_parts := split(encryption.address, ".")
+
+  bucket_parts[1] == encryption_parts[1]
 }
 
 excepted(rule_id, resource_address) if {
