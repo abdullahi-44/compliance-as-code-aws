@@ -1,4 +1,4 @@
-[][
+[
   {
     "rule_id": "SSH_OPEN_TO_WORLD",
     "resource": "aws_security_group.application",
