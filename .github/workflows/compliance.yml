@@ -1,0 +1,82 @@
+name: Compliance as Code
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  compliance:
+    name: Terraform compliance checks
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Show workflow started
+        run: |
+          echo "Compliance workflow started successfully"
+          echo "Branch: $GITHUB_REF"
+          echo "Commit: $GITHUB_SHA"
+
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.8.5"
+
+      - name: Set up OPA
+        uses: open-policy-agent/setup-opa@v2
+        with:
+          version: latest
+
+      - name: Run OPA policy tests
+        run: opa test policy/ -v
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Terraform format check
+        run: terraform -chdir=infra fmt -check -recursive
+
+      - name: Terraform initialization
+        run: terraform -chdir=infra init -backend=false
+
+      - name: Terraform validation
+        run: terraform -chdir=infra validate
+
+      - name: Terraform plan
+        env:
+          AWS_ACCESS_KEY_ID: dummy
+          AWS_SECRET_ACCESS_KEY: dummy
+          AWS_SESSION_TOKEN: dummy
+          AWS_DEFAULT_REGION: us-east-1
+          AWS_REGION: us-east-1
+          AWS_EC2_METADATA_DISABLED: "true"
+        run: terraform -chdir=infra plan -refresh=false -lock=false -out=tfplan
+
+      - name: Convert Terraform plan to JSON
+        run: terraform -chdir=infra show -json tfplan > tfplan.json
+
+      - name: Validate exception metadata
+        run: python3 scripts/check_exceptions.py
+
+      - name: Run compliance policy
+        run: python3 scripts/run_policy.py
+
+      - name: Collect compliance evidence
+        if: always()
+        run: python3 scripts/collect_evidence.py
+
+      - name: Upload compliance evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: compliance-evidence
+          path: evidence/
